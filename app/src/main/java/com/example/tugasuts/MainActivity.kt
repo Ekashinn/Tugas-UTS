@@ -1,0 +1,49 @@
+package com.example.tugasuts
+
+import android.os.Bundle
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+
+class MainActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        // Ambil semua komponen dari layout
+        val editEmail = findViewById<EditText>(R.id.editEmail)
+        val editFirstName = findViewById<EditText>(R.id.editFirstName)
+        val editLastName = findViewById<EditText>(R.id.editLastName)
+        val editPassword = findViewById<EditText>(R.id.editPassword)
+        val btnSubmit = findViewById<Button>(R.id.btnSubmit)
+        val btnCancel = findViewById<Button>(R.id.btnCancel)
+
+        // Tombol KIRIM
+        btnCancel.setOnClickListener {
+            val email = editEmail.text.toString().trim()
+            val firstName = editFirstName.text.toString().trim()
+            val lastName = editLastName.text.toString().trim()
+            val password = editPassword.text.toString().trim()
+
+            // Validasi input
+            if (email.isEmpty() || firstName.isEmpty() || lastName.isEmpty() || password.isEmpty()) {
+                Toast.makeText(this, "Semua kolom harus diisi!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Pendaftaran berhasil!\nSelamat datang, $firstName $lastName!",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        // Tombol BATAL (menghapus semua input)
+        btnSubmit.setOnClickListener {
+            editEmail.text.clear()
+            editFirstName.text.clear()
+            editLastName.text.clear()
+            editPassword.text.clear()
+
+            Toast.makeText(this, "Formulir dibersihkan", Toast.LENGTH_SHORT).show()
+        }
+    }
+}

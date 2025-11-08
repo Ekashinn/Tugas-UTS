@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">TugasUTS</string>
+    <string name="form_title">Formulir Pendaftaran</string>
+    <string name="username_label">Username</string>
+    <string name="email_label">Email</string>
+    <string name="first_name_label">Nama Depan</string>
+    <string name="last_name_label">Nama Belakang</string>
+    <string name="password_label">Password</string>
+    <string name="confirm_password_label">Ketik Ulang Password</string>
+    <string name="submit_button">Hapus</string>
+    <string name="cancel_button">Kirim</string>
+</resources>
