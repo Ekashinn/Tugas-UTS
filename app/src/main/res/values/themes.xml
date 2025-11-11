@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 <resources>
+=======
+<resources xmlns:tools="http://schemas.android.com/tools">
+>>>>>>> c9d72304a10cda4cf670020489f23b4890881a2f
     <!-- Base application theme. -->
     <style name="Base.Theme.TugasUTS" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your light theme here. -->

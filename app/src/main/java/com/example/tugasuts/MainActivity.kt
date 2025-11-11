@@ -1,12 +1,20 @@
 package com.example.tugasuts
 
 import android.os.Bundle
+<<<<<<< HEAD
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+=======
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+>>>>>>> c9d72304a10cda4cf670020489f23b4890881a2f
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+<<<<<<< HEAD
         setContentView(R.layout.activity_main)
 
         // Ambil semua komponen dari layout
@@ -47,3 +55,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+=======
+        enableEdgeToEdge()
+        setContentView(R.layout.activity_main)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+    }
+}
+>>>>>>> c9d72304a10cda4cf670020489f23b4890881a2f
