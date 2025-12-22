@@ -1,0 +1,222 @@
+package com.example.tugasuts
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.os.Bundle
+import android.util.Log
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.example.tugasuts.DashboardActivity
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.osmdroid.config.Configuration // Pastikan ini diimport
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+
+class OsmMapFragment : Fragment() {
+
+    private lateinit var map: MapView
+    private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private lateinit var myLocationOverlay: MyLocationNewOverlay
+    private lateinit var db: AbsenDatabase // <--- TAMBAHKAN INI
+
+    // Gunakan constant yang lebih mudah diakses
+    private val LOCATION_PERMISSION_REQUEST_CODE = 101
+
+    // Perbaikan: Konfigurasi OSMdroid harus dipanggil di konteks yang memiliki akses ke penyimpanan
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        arguments?.let {
+            // ... (Kode parameter tetap) ...
+        }
+
+        db = AbsenDatabase.getDatabase(requireContext()) // <--- TAMBAH INI
+
+
+        // 1. Inisialisasi Fused Location Client
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
+
+        // 2. Load konfigurasi OSMdroid di onCreate
+        // Penting: Gunakan Context aplikasi untuk konfigurasi
+        val context = requireContext().applicationContext
+        Configuration.getInstance().load(context, context.getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
+        Configuration.getInstance().setUserAgentValue("AplikasAbsen")
+
+        // 3. Cek dan Minta Izin Lokasi
+        requestPermissionsIfNecessary()
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View? {
+        return inflater.inflate(R.layout.fragment_osm_map, container, false)
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        map = view.findViewById(R.id.osm_map_view)
+        map.setTileSource(TileSourceFactory.MAPNIK)
+        map.setMultiTouchControls(true)
+
+        // 1. Inisialisasi Overlay Lokasi
+        myLocationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(requireContext()), map)
+
+        // 2. Pindahkan inisialisasi overlay ke sini
+        map.overlays.add(myLocationOverlay)
+
+        // Panggil fungsi untuk mengaktifkan lokasi dan memusatkan peta
+        setupMapAndLocation()
+
+
+        val btnAbsen = view.findViewById<Button>(R.id.btnAbsen)
+        btnAbsen.setOnClickListener {
+            prosesAbsen()
+        }
+
+    }
+
+    // --- Metode Penanganan Izin ---
+    private fun requestPermissionsIfNecessary() {
+        val permissions = arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE // Izin storage OSMdroid untuk cache
+        )
+
+        val permissionsToRequest = ArrayList<String>()
+        for (permission in permissions) {
+            if (ContextCompat.checkSelfPermission(requireContext(), permission) != PackageManager.PERMISSION_GRANTED) {
+                permissionsToRequest.add(permission)
+            }
+        }
+
+        if (permissionsToRequest.isNotEmpty()) {
+            requestPermissions(permissionsToRequest.toTypedArray(), LOCATION_PERMISSION_REQUEST_CODE)
+        }
+    }
+
+    // --- Metode Utama Setup Lokasi ---
+    private fun setupMapAndLocation() {
+        if (ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            // Izin ada: Aktifkan overlay dan coba pusatkan peta
+            myLocationOverlay.enableFollowLocation()
+            myLocationOverlay.enableMyLocation()
+
+            centerMapOnUserLocation()
+        } else {
+            // Izin belum ada atau belum diberikan, akan diminta di onCreate
+            // Tetapkan lokasi default jika tidak ada izin
+            val defaultPoint = GeoPoint(-6.9034, 107.6175) // Contoh: Bandung
+            map.controller.setCenter(defaultPoint)
+            map.controller.setZoom(14.0)
+        }
+    }
+
+    // --- Penanganan Hasil Izin ---
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                // Izin Lokasi diberikan, coba setup peta lagi
+                setupMapAndLocation()
+            }
+        }
+    }
+
+    private fun centerMapOnUserLocation() {
+        // Mendapatkan lokasi terakhir yang diketahui
+        if (ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            // Harus dicek lagi meski sudah dicek di setupMapAndLocation
+            return
+        }
+
+        fusedLocationClient.lastLocation.addOnSuccessListener { location: Location? ->
+            location?.let {
+                val userGeoPoint = GeoPoint(it.latitude, it.longitude)
+
+                // Pindahkan kamera ke lokasi pengguna saat ini
+                map.controller.animateTo(userGeoPoint)
+                map.controller.setZoom(16.0)
+
+                map.invalidate() // Refresh peta
+            }
+        }
+    }
+
+    // --- Lifecycle untuk OSMdroid ---
+    override fun onResume() {
+        super.onResume()
+        map.onResume()
+        // myLocationOverlay.enableMyLocation() // Aktifkan lagi jika dimatikan di onPause
+        setupMapAndLocation() // Pastikan lokasi ter-update
+    }
+
+    override fun onPause() {
+        super.onPause()
+        map.onPause()
+        // myLocationOverlay.disableMyLocation() // Matikan untuk menghemat baterai
+    }
+
+    // --- Logika Penanganan Check-In ---
+    private fun prosesAbsen() {
+
+        val activity = requireActivity() as DashboardActivity
+        var id = activity.id
+
+        // 1. Cek Izin Lokasi (Gunakan requireContext())
+        if (ActivityCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Toast.makeText(requireContext(), "Izin Lokasi Belum Diberikan", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 2. Ambil Lokasi Terakhir
+        fusedLocationClient.lastLocation.addOnSuccessListener { location ->
+            if (location != null) {
+                // 3. Simpan ke Database menggunakan viewLifecycleOwner.lifecycleScope
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    val attendance = AttendanceEntity(
+                        userId = id,
+                        checkInTime = System.currentTimeMillis(), // <-- WAKTU SAAT INI
+                        latitude = location.latitude,
+                        longitude = location.longitude
+                    )
+
+                    val resultId = db.attendanceDao().insertAttendance(attendance)  // <--- INI PROSES REKAN ABSEN
+
+                    withContext(Dispatchers.Main) {
+                        if (resultId > 0) {
+                            Toast.makeText(requireContext(), "Check-In Berhasil!", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } else {
+                Toast.makeText(requireContext(), "Gagal Mendapatkan Lokasi.", Toast.LENGTH_LONG).show()
+            }
+        }.addOnFailureListener { e ->
+            Toast.makeText(requireContext(), "Error: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+}
